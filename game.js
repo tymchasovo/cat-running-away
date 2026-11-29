@@ -81,6 +81,7 @@ function resize() {
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
 }
 function start() {
+  scenerySeed=Math.floor(Math.random()*0x7fffffff);
   mode = playedIntro || window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'run' : 'intro';
   soundtrack.start(); slide=0; diving=false;jumpCount=slideCount=jumpOrigin=0;petStarted=-Infinity; el('fish').textContent=0;
   playedIntro = true; introTime = 0; pointer = null;
@@ -576,16 +577,20 @@ function drawTheft(){
   for(let i=0;i<3;i++)rect(palm-9+i*3,-77+i*5,14,4,'#edb18c');
   ctx.restore();
 }
-function marketBay(z,side,index){
+const marketRows=[
+  {name:'flowers', awnings:['#568979','#78976c'], stripe:'#eee2bd', wall:'#e5c4a1'},
+  {name:'fish', awnings:['#467d9a','#548e9e'], stripe:'#c7e1de', wall:'#d5c5ac'},
+  {name:'bakery', awnings:['#b76947','#bb8048'], stripe:'#ffe0a1', wall:'#edc49a'}
+];
+function marketBay(z,side,index,row){
   // Each bay shares its end wall and paving level with the next shop.
   const front=project(z,side*2.05), back=project(z+10,side*2.05);
-  const bays=['#d79e78','#ebbe91','#dba882','#f0caa2'];
-  const awnings=['#328378','#c95947','#497e92','#dc9241'];
+  const awning=row.awnings[Math.abs(index)%2];
   const i=((index%4)+4)%4;
   const height=[126,140,129,135][i];
   const ridge=project(z,side*3.1),ridgeEnd=project(z+10,side*3.1);
   const outer=project(z,side*5.4),outerEnd=project(z+10,side*5.4);
-  poly([[front.x,front.y],[outer.x,outer.y],[outer.x,outer.y-height*front.s],[ridge.x,ridge.y-(height+32)*front.s],[front.x,front.y-height*front.s]],bays[i]);
+  poly([[front.x,front.y],[outer.x,outer.y],[outer.x,outer.y-height*front.s],[ridge.x,ridge.y-(height+32)*front.s],[front.x,front.y-height*front.s]],row.wall);
   poly([[outer.x,outer.y],[outerEnd.x,outerEnd.y],[outerEnd.x,outerEnd.y-height*back.s],[outer.x,outer.y-height*front.s]],'#c39c7c');
   poly([[outer.x,outer.y-height*front.s],[outerEnd.x,outerEnd.y-height*back.s],
         [ridgeEnd.x,ridgeEnd.y-(height+32)*back.s],[ridge.x,ridge.y-(height+32)*front.s]],'#d7a487');
@@ -597,7 +602,7 @@ function marketBay(z,side,index){
   const ratio=back.s/front.s;
   function point(u,h){return [u,h*(1+u*(ratio-1))];}
   function face(u,v,b,t,color){poly([point(u,b),point(v,b),point(v,t),point(u,t)],color);}
-  face(0,1,0,height,bays[i]);
+  face(0,1,0,height,row.wall);
   face(0,1,height-4,height+2,'#b77960');
   face(0,1,0,4,'#ae8068');
   for(const u of [.14,.56]){
@@ -618,40 +623,92 @@ function marketBay(z,side,index){
   // The curved cloth projects into the street and casts a short shadow.
   const lip=project(z,side*1.77), end=project(z+10,side*1.77);
   poly([[front.x,front.y-64*front.s],[back.x,back.y-64*back.s],
-        [end.x,end.y-52*end.s],[lip.x,lip.y-52*lip.s]],awnings[i]);
+        [end.x,end.y-52*end.s],[lip.x,lip.y-52*lip.s]],awning);
   for(let j=1;j<6;j+=2){
     const near=z+10*j/6,far=near+10/6;
     const corners=[[near,2.05,64],[far,2.05,64],[far,1.77,52],[near,1.77,52]];
-    poly(corners.map(([depth,l,h])=>{const p=project(depth,l*side);return [p.x,p.y-h*p.s];}),'#ffdf9e');
+    poly(corners.map(([depth,l,h])=>{const p=project(depth,l*side);return [p.x,p.y-h*p.s];}),row.stripe);
   }
   for(let j=0;j<5;j++){
     const a=j/5,b=(j+1)/5;
     const edge=t=>[lip.x+(end.x-lip.x)*t,lip.y+(end.y-lip.y)*t-52*(lip.s+(end.s-lip.s)*t)];
     const [ax,ay]=edge(a),[bx,by]=edge(b);
-    ctx.fillStyle=j%2?'#f6d6a6':awnings[i];ctx.beginPath();ctx.moveTo(ax,ay-1);ctx.lineTo(bx,by-1);
+    ctx.fillStyle=j%2?row.stripe:awning;ctx.beginPath();ctx.moveTo(ax,ay-1);ctx.lineTo(bx,by-1);
     ctx.quadraticCurveTo((ax+bx)/2,(ay+by)/2+12*lip.s,ax,ay);ctx.fill();
   }
 }
-function marketDisplay(z,side,index){
-  const p=passingPoint(z,side*1.60);
+function marketBouquet(index,time){
+  const sway=Math.sin(time*1.8+index)*1.7;
+  const color=['#cb5264','#e9a13f','#ae719b'][Math.abs(index)%3];
+  for(const [base,y] of [[-12,-34],[-6,-45],[1,-38],[8,-48],[14,-33]]){
+    const x=base+sway;
+    poly([[0,-12],[x-1,y],[x+1,y],[3,-12]],'#497451');
+    oval(x*.55+3,y*.76,4,2,'#74915a');
+    for(const [dx,dy] of [[-3,0],[3,0],[0,-3],[0,3]])oval(x+dx,y+dy,3,3,color);
+    oval(x,y,2,2,'#ffe4a3');
+  }
+  poly([[-11,-20],[12,-20],[8,0],[-7,0]],'#508681');
+  rect(-12,-21,25,4,'#94b9ab');
+}
+function marketFishCounter(){
+  rect(-20,-13,4,13,'#765740');rect(16,-13,4,13,'#765740');
+  poly([[-24,-25],[18,-25],[25,-16],[-19,-16]],'#a6d5e1');
+  poly([[-19,-16],[25,-16],[24,-10],[-19,-10]],'#487c91');
+  for(const [x,y] of [[-12,-22],[3,-21],[-3,-17],[13,-17]]){
+    poly([[x-4,y],[x-9,y-3],[x-8,y+2]],'#698a97');
+    oval(x,y,6.5,2.8,'#6f949f');oval(x+1,y+.6,5.2,1.6,'#e3eeee');
+    oval(x+4,y-.7,.8,.8,'#344e5e');
+  }
+}
+function marketBreadBasket(){
+  for(const x of [-13,-5,4,12]){
+    ctx.save();ctx.translate(x,-19+Math.abs(x)*.24);ctx.rotate(x*.034);
+    oval(0,-5,5.5,16,'#ad713d');oval(-.6,-6,4.8,14,'#e9b664');
+    for(const y of [-14,-8,-2])poly([[-3,y+2],[2,y-2],[3,y],[-2,y+3]],'#fff0b5');
+    ctx.restore();
+  }
+  poly([[-22,-16],[22,-16],[16,0],[-15,0]],'#a67446');
+  for(const y of [-13,-8,-4])rect(-15,y,31,2,'#d3a461');
+  rect(-22,-17,44,4,'#e1b170');
+}
+function marketCart(){
+  for(const x of [-14,13]){oval(x,-5,5,5,'#564f48');oval(x,-5,2,2,'#d4b48b');}
+  rect(-20,-13,39,5,'#8c674a');poly([[17,-12],[30,-23],[32,-21],[20,-9]],'#775c47');
+  for(const [x,y] of [[-18,-25],[1,-25],[-12,-37]]){
+    rect(x,y,18,12,'#bb8656');rect(x+1,y+4,16,2,'#946c48');rect(x+2,y+1,2,10,'#e3b880');
+  }
+}
+function marketDisplay(z,side,index,row,time,changeover){
+  const p=passingPoint(z,side*1.66);
   ctx.save();ctx.translate(p.x,p.y);ctx.scale(p.s,p.s);
-  poly([[-23,0],[17,0],[-1,9],[-47,9]],'#c59a72');
-  if(index%2===0){
-    poly([[-18,-16],[18,-16],[15,0],[-14,0]],'#a26940');
-    for(let row=0;row<2;row++)for(let col=0;col<5-row;col++)
-      oval(-13+col*6+row*3,-17-row*5,4.3,3.7,index%4?'#f1a135':'#ffdc54');
-    for(const y of [-12,-7])rect(-16,y,32,2,'#e1a966');
+  oval(0,1,24,4,'#c59a72');
+  if(changeover)marketCart();
+  else if(row.name==='flowers')marketBouquet(index,time);
+  else if(row.name==='fish')marketFishCounter();
+  else marketBreadBasket();
+  ctx.restore();
+  if(index%3!==1 || row.name==='flowers' || changeover)return;
+  const roof=project(z,side*2.07);
+  ctx.save();ctx.translate(roof.x,roof.y);ctx.scale(roof.s,roof.s);
+  ctx.scale(-side,1);
+  if(row.name==='fish'){
+    const y=-[126,140,129,135][((index%4)+4)%4];
+    rect(-2,y-5,1.5,5,'#a47744');rect(3,y-5,1.5,5,'#a47744');
+    poly([[-4,y-7],[-14,y-11],[-9,y-5]],'#6f7e84');
+    oval(0,y-7,9,4.5,'#f6f2de');oval(-2,y-8,6,2.7,'#a2abad');
+    const groom=(1+Math.sin(time*2+index))/2;
+    ctx.translate(6-groom*5,y-11+groom*2);ctx.rotate(groom*1.8);
+    oval(0,0,3.4,3.4,'#fff8e7');poly([[2,-1],[7,0],[2,1.5]],'#dda54c');
   }else{
-    for(const [x,y] of [[-12,-35],[-6,-42],[1,-36],[7,-45],[13,-32]]){
-      poly([[0,-12],[x-1,y],[x+1,y],[3,-12]],'#497451');
-      for(const [dx,dy] of [[-3,0],[3,0],[0,-3],[0,3]])oval(x+dx,y+dy,3,3,index%4===1?'#c54d55':'#f3bf58');
-      oval(x,y,2.5,2.5,'#ffe4a3');
+    for(let k=0;k<3;k++){
+      const t=(time*.38+k/3)%1;
+      ctx.globalAlpha=.58*Math.sin(Math.PI*t);
+      oval(Math.sin(t*5+index)*3,-93-t*21,2+t*3,3+t*4,'#fff5db');
     }
-    poly([[-10,-19],[11,-19],[7,0],[-6,0]],'#528d89');rect(-11,-19,23,3,'#87b8a7');
   }
   ctx.restore();
 }
-function marketStreet(){
+function marketStreet(time){
   const horizon=H*.27, gate=project(140,0);
   const sky=ctx.createLinearGradient(0,0,0,gate.y);
   sky.addColorStop(0,'#8ebfb8');sky.addColorStop(.68,'#f0d6b0');sky.addColorStop(1,'#f8d1a1');
@@ -691,8 +748,12 @@ function marketStreet(){
   for(let z=140-distance%10;z>-22;z-=10){
     const index=Math.round((z+distance)/10);
     for(const side of [-1,1]){
-      marketBay(z,side,index+(side>0?2:0));
-      marketDisplay(z+3,side,index+(side>0?1:0));
+      // Stagger the two sides so adjacent trades share a short stretch of street.
+      const bay=Math.max(0,index)+(side>0?1:0);
+      const row=marketRows[Math.floor(bay/10)%marketRows.length];
+      const variant=index+(side>0?2:0);
+      marketBay(z,side,variant,row);
+      marketDisplay(z+3,side,variant,row,time,side<0 && bay%10===9);
     }
   }
   // Suspended bunting links opposite shopfronts across the lane.
@@ -728,11 +789,14 @@ function draw(time){
   if(mode==='intro'||(mode==='paused'&&pausedFrom==='intro')){drawTheft();return;}
   const dusk=profile.place==='pier';
   const route=routes[profile.place];
-  if(profile.place==='market')marketStreet();
+  if(profile.place==='market')marketStreet(time);
   else routeStreet(profile.place,time);
   const items=[];
-  if(profile.place!=='market')for(let z=100-distance%12;z>-14;z-=12) for(const side of [-1,1])items.push({z,l:side*(dusk?1.54:2.05),type:'side'});
-  if(!waiting)for(const o of objects) if(o.at-distance<100 && o.at-distance>-14)items.push({z:o.at-distance,l:o.lane,type:o.type,rise:o.rise,emergeAt:o.emergeAt});
+  if(dusk)for(let z=100-distance%12;z>-14;z-=12)for(const side of [-1,1])items.push({z,l:side*1.54,type:'side'});
+  if(!waiting)for(const o of objects){
+    const z=o.at-distance;
+    if(z<100 && z>-14)items.push({z,l:o.lane,type:o.type,rise:o.rise,emergeAt:o.emergeAt});
+  }
   if(!waiting && mode!=='over' && mode!=='menu')items.push({z:0,l:x,type:'cat'});
   items.sort((a,b)=>b.z-a.z);
   for(const obj of items){
@@ -748,7 +812,7 @@ function draw(time){
         rect(-35,-43,6,43,'#775841');rect(29,-43,6,43,'#775841');
         rect(-39,-50,78,9,dusk?'#779a9b':'#ce9761');
       }
-    }else if(route && ['side','crate','table','stall'].includes(obj.type)){
+    }else if(route && ['crate','table','stall'].includes(obj.type)){
       drawRouteObject(ctx,profile.place,obj.type,obj.l,time);
     } else if(dusk && obj.type==='side'){
       if(obj.l<0){
@@ -770,7 +834,7 @@ function draw(time){
       for(let i=0;i<7;i++)rect(-42+i*12,-59,12,7,i%2?'#ffdf9e':'#43867a');
       poly([[-6,-57],[6,-57],[0,-51]],'#243d39');
 
-    } else if(obj.type==='side'||obj.type==='stall')booth(obj.l<0?'#c45b48':'#3b8983');
+    } else if(obj.type==='stall')booth(obj.l<0?'#c45b48':'#3b8983');
     else if(obj.type==='crate'){
       for(let i=0;i<7;i++){
         const lx=-21+i*7,ly=-23-i%3*2;
