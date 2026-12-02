@@ -68,6 +68,9 @@ function winterFacade(z,side,index,time){
   poly([streetPoint(z,side*2.55,height),streetPoint(z+10,side*2.55,height),
     streetPoint(z+10,side*3.9,height+30),streetPoint(z,side*3.9,height+30)],'#edf1ef');
   for(let j=1;j<9;j+=3){
+    const crown=streetPoint(z+j+.8,side*2.61,65);
+    const nearEdge=streetPoint(z+j,side*2.61,65);
+    oval(crown[0],crown[1],Math.abs(crown[0]-nearEdge[0]),project(z+j,0).s*8,'#ffda9b');
     poly([streetPoint(z+j,side*2.61,35),streetPoint(z+j+1.6,side*2.61,35),
       streetPoint(z+j+1.6,side*2.61,65),streetPoint(z+j,side*2.61,65)],'#ffda9b');
   }
@@ -131,12 +134,176 @@ function scenerySample(key,salt){
   h=Math.imul(h^(h>>>15),0x735a2d97);
   return ((h^(h>>>15))>>>0)/4294967296;
 }
+function depotHorizon(time){
+  const gate=project(160,0),u=Math.min(W/410,H/580);
+  ctx.save();ctx.translate(gate.x,gate.y);ctx.scale(u,u);
+  for(const [x,y] of [[-140,-125],[142,-91],[-48,-158]]){
+    oval(x,y,49,5,'#fbd8bb');oval(x-7,y-4,27,7,'#fbd8bb');
+  }
+  for(let i=0;i<5;i++){
+    const x=Math.sin(time*.14)*90+(i-2)*12,y=-111+i%3*6;
+    const flap=3*Math.sin(time*5+i);
+    sceneLine([[x-4,y-flap],[x,y],[x+4,y-flap]],'#906879',1);
+  }
+  for(let i=-14;i<=14;i++){
+    const x=i*31,h=45+scenerySample(i,2)*42;
+    rounded(ctx,x,-h,34,h+6,5,i%2?'#ab8080':'#b88983');
+    rect(x+6,-h-7,5,9,'#ab8080');
+    for(let j=0;j<3;j++)rounded(ctx,x+5+j*9,-h+9,4,9,2,'#e7b591');
+  }
+  rounded(ctx,-77,-47,154,52,13,'#ab5c46');
+  rounded(ctx,-80,-50,160,8,4,'#634e59');
+  for(const x of [-47,0,47]){
+    rounded(ctx,x-21,-37,42,57,19,'#e6ac73');
+    rounded(ctx,x-17,-33,34,55,15,'#554654');
+    rounded(ctx,x-13,-30,26,12,6,'#ffd18b');
+    rect(x-1,-31,2,15,'#995f4f');
+  }
+  rounded(ctx,-20,-79,40,42,11,'#b9664b');
+  oval(0,-77,23,10,'#486766');rect(-2,-93,4,10,'#486766');
+  oval(0,-59,14,14,'#754655');oval(0,-59,11,11,'#ffe5a7');
+  const a=time*Math.PI/30;
+  sceneLine([[-5,-62],[0,-59],[8*Math.sin(a),-59-8*Math.cos(a)]],'#654551',2);
+  ctx.restore();
+}
+// Project the long side of each car onto the rail, with a rounded cab at the near end.
+function depotCar(z,side,index){
+  const color=['#a94740','#397a73','#cc8043'][Math.abs(index)%3];
+  const lane=side*1.82;
+  function panel(from,to,b,t,paint){
+    poly([streetPoint(z+from,lane,b),streetPoint(z+to,lane,b),
+      streetPoint(z+to,lane,t),streetPoint(z+from,lane,t)],paint);
+  }
+  panel(0,14,3,116,color);panel(0,14,106,118,'#524d59');
+  panel(0,14,48,105,'#f1c88a');panel(0,14,38,41,'#ffd292');
+  panel(0,14,3,13,'#584956');
+  for(let j=0;j<7;j++){
+    const start=.24+j*2;
+    panel(start,start+1.55,56,97,j%3?'#f9af66':'#6b7181');
+    panel(start,start+1.55,89,96,'#ffe09b');
+    if((j+index)%2===0){
+      const p=project(z+start+.8,lane);
+      oval(p.x,p.y-69*p.s,4*p.s,6*p.s,'#835766');
+      oval(p.x,p.y-59*p.s,6*p.s,4*p.s,'#835766');
+    }
+  }
+  // The roof shares the cab's width and runs to the last window.
+  const roof=(depth,offset,h)=>streetPoint(z+depth,side*(2.22+offset),h);
+  function roofBand(left,right,low,high,paint){
+    poly([roof(0,left,low),roof(14,left,low),roof(14,right,high),roof(0,right,high)],paint);
+  }
+  roofBand(-.42,.42,116,116,'#605769');
+  roofBand(.42,.32,116,123,'#827483');
+  roofBand(.32,0,123,127,'#ac9294');
+  roofBand(0,-.32,127,123,'#968592');
+  roofBand(-.32,-.42,123,116,'#706779');
+  roofBand(-.29,-.27,124,124,'#d5b4a7');
+  const mount=project(z+6,side*2.22);
+  ctx.save();ctx.translate(mount.x,mount.y-127*mount.s);ctx.scale(mount.s,mount.s);
+  rounded(ctx,-13,-3,26,6,3,'#564c5b');
+  sceneLine([[0,-2],[-16,-19],[0,-36],[16,-19],[0,-2]],'#493f50',3);
+  rounded(ctx,-12,-38,24,3,1.5,'#493f50');ctx.restore();
+  const p=project(z,side*2.22);
+  ctx.save();ctx.translate(p.x,p.y);ctx.scale(1.7*p.s,1.7*p.s);
+  drawTram(ctx,color,index,true);ctx.restore();
+}
+function depotPlatform(z,side,section,slot){
+  const p=project(z,side*1.72);
+  ctx.save();ctx.translate(p.x,p.y);ctx.scale(side*p.s,p.s);
+  if(slot%2===0){
+    rounded(ctx,-3,-114,6,114,3,'#4d5c59');
+    sceneLine([[0,-102],[-14,-114],[-22,-114],[-26,-109]],'#4d5c59',3);
+    oval(-26,-102,18,18,'#ffda803b');oval(-26,-102,7,9,'#ffe5a1');
+    rounded(ctx,-36,-113,20,6,3,'#445756');
+    oval(0,-75,10,10,'#f6d49b');oval(0,-75,8,8,'#ac5148');
+    rect(-5,-79,10,2,'#fff1cf');rect(-1,-79,2,10,'#fff1cf');
+  }else if(section===1){
+    rounded(ctx,0,-37,55,20,5,'#a45342');
+    rounded(ctx,-3,-18,62,7,3,'#da9358');
+    for(const x of [5,42])rounded(ctx,x,-12,6,12,2,'#625758');
+    oval(26,-23,12,7,'#efb361');oval(16,-25,7,6,'#f5bc71');
+    poly([[10,-26],[10,-34],[16,-29],[21,-34],[22,-26]],'#f5bc71');
+    sceneLine([[13,-25],[16,-24],[18,-25]],'#734539',1);
+  }else{
+    rounded(ctx,-6,-18,30,18,5,'#ad5b45');
+    for(let j=0;j<7;j++){
+      const x=9+14*Math.sin(j*4),y=-25-9*Math.cos(j*2);
+      oval(x,y+4,8,10,'#557761');oval(x,y,5,5,j%2?'#ffc980':'#ed8b77');
+      oval(x,y,2,2,'#fff3c3');
+    }
+  }
+  ctx.restore();
+}
+function depotStreet(time){
+  depotHorizon(time);
+  rect(0,project(165,0).y,W,H,'#a58578');
+  streetStrip(165,-8,-1.62,1.62,'#deb693');
+  for(const side of [-1,1]){
+    for(const lane of [1.93,2.51])streetStrip(165,-8,side*lane,side*(lane+.035),'#655762');
+    streetStrip(165,-8,side*1.57,side*1.62,'#f6cf9e');
+    streetStrip(165,-8,side*.49,side*.51,'#cba182');
+  }
+  for(let z=162-distance%6;z>-7;z-=6){
+    streetStrip(z,z-.045,-1.6,1.6,'#cda584');
+    for(const side of [-1,1]){
+      streetStrip(z,z-.24,side*1.96,side*2.51,'#90756b');
+      const p=project(z,side*1.48);
+      oval(p.x,p.y,p.s*2,p.s,'#fff0ba');
+    }
+  }
+  // Keep the right track clear for passing trams.
+  const scenery=[];
+  for(let z=156-distance%12;z>-18;z-=12){
+    const bay=Math.round((z+distance)/12),slot=bay%6;
+    const section=Math.floor(bay/6)%3;
+    for(const side of [-1,1]){
+      const p=project(z,side*3.38);
+      ctx.save();ctx.translate(p.x,p.y);ctx.scale(p.s*side,p.s);
+      if(section===0){
+        rounded(ctx,-44,-168,139,170,18,'#b5735c');
+        rounded(ctx,-49,-171,149,10,5,'#675866');
+        for(const x of [-31,8,47]){
+          rounded(ctx,x,-146,27,63,13,'#f2bb79');
+          rect(x+12,-146,3,64,'#985f57');rect(x,-119,28,3,'#985f57');
+        }
+      }else{
+        rounded(ctx,-6,-96,12,96,6,'#735451');
+        oval(0,-122,57,52,'#4c7367');oval(-23,-108,39,34,'#678966');
+        oval(8,-145,41,36,section===1?'#99a567':'#d68a61');
+      }
+      ctx.restore();
+      if(side===-1 && section!==1 && slot%3===1)scenery.push({z,side,index:Math.floor(bay/3)+section,car:true});
+      else if(side===-1 || slot%2===0)scenery.push({z,side,section,slot});
+    }
+    if(slot%3===0 && z>-11 && z<42){
+      const p=project(z,0);
+      ctx.save();ctx.globalAlpha=Math.min(1,(42-z)/12);
+      const points=[];
+      for(let j=-8;j<=8;j++){
+        const [x,y]=streetPoint(z,j*.42,H*.69*410/W+j*j*.5);
+        points.push([x,y]);
+        if(section!==0 && j%2)oval(x,y+p.s*4,4*p.s,5*p.s,'#ffdf8a');
+      }
+      sceneLine(points,'#795d63',Math.max(.55,p.s*1.6));ctx.restore();
+    }
+  }
+  const travel=distance+time*6;
+  for(let z=174-travel%96;z>-24;z-=96){
+    scenery.push({z,side:1,index:Math.round((z+travel-174)/96),car:true});
+  }
+  scenery.sort((a,b)=>b.z-a.z);
+  for(const item of scenery){
+    if(item.car)depotCar(item.z,item.side,item.index);
+    else depotPlatform(item.z,item.side,item.section,item.slot);
+  }
+}
 function routeStreet(place,time){
   const pier=place==='pier',park=place==='park';
   const palette=routes[place];
   const sky=ctx.createLinearGradient(0,0,0,H*.32);
   sky.addColorStop(0,pier?'#505780':palette.sky);sky.addColorStop(1,pier?'#efb599':palette.light);
   rect(0,0,W,H,sky);oval(W*.7,H*.13,W*.05,W*.05,'#ffe8b9');
+  if(place==='depot'){depotStreet(time);return;}
   if(pier)pierDistance(time);
   else if(park)parkDistance();
   else squareDistance(time);

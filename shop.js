@@ -16,18 +16,30 @@ const catalog = [
   {group:'Аксессуары', slot:'hat', id:'cap', name:'Новогодний колпачок', price:70},
   {group:'Аксессуары', slot:'hat', id:'beret', name:'Вишнёвый берет', price:70},
   {group:'Аксессуары', slot:'hat', id:'captain', name:'Капитанская фуражка', price:85},
+  {group:'Костюмы', slot:'suit', id:'plain', name:'Без костюма', price:0},
+  {group:'Костюмы', slot:'suit', id:'fishSuit', name:'Костюм рыбы', price:90},
   {group:'Маршрут', slot:'place', id:'market', name:'Утренний рынок', price:0},
   {group:'Маршрут', slot:'place', id:'pier', name:'Вечерняя набережная', price:120},
   {group:'Маршрут', slot:'place', id:'park', name:'Осенний парк', price:200},
   {group:'Маршрут', slot:'place', id:'square', name:'Новогодняя площадь', price:240},
+  {group:'Маршрут', slot:'place', id:'depot', name:'Трамвайное депо', price:0},
 ];
 const saveKey = 'cat-running-away.wallet.v1';
-let profile = {balance:0, owned:[], coat:'ginger', neck:'bare', hat:'none', place:'market', music:true, effects:true};
+let profile = {balance:0, owned:[], coat:'ginger', neck:'bare', hat:'none', place:'market', suit:'plain', vibration:true, music:true, effects:true};
+function equip(p,slot,id){
+  p[slot]=id;
+  if(slot==='suit' && id!=='plain'){
+    p.hat='none';p.neck='bare';
+  }else if((slot==='hat' && id!=='none') || (slot==='neck' && id!=='bare')){
+    p.suit='plain';
+  }
+}
 function readProfile(){
   try {
     const stored = JSON.parse(localStorage.getItem(saveKey));
     if(stored && Number.isSafeInteger(stored.balance) && stored.balance>=0 && Array.isArray(stored.owned)){
       Object.assign(profile,stored);
+      equip(profile,'suit',stored.suit||'plain');
       if(profile.place==='roofs'||profile.place==='yard')profile.place='market';
     }
   } catch {}
@@ -45,8 +57,9 @@ function changeProfile(mutate){
 }
 function itemPicture(item){
   const art=document.createElement('canvas');
-  art.width=100;art.height=58;art.setAttribute('aria-hidden','true');
+  art.width=400;art.height=232;art.setAttribute('aria-hidden','true');
   const brush=art.getContext('2d');
+  brush.scale(4,4);
   function fill(x,y,w,h,color){brush.fillStyle=color;brush.fillRect(x,y,w,h);}
   function shape(vertices,color){
     brush.fillStyle=color;brush.beginPath();
@@ -58,9 +71,9 @@ function itemPicture(item){
   }
   const dark='#48423d', sky=item.id==='pier'?'#686385':'#b7d9bb';
   if(item.slot==='place')fill(0,0,100,58,sky);
-  if(item.slot==='coat'||item.id==='bare'||item.id==='none'){
+  if(item.slot==='suit'||item.slot==='coat'||item.id==='bare'||item.id==='none'){
     brush.translate(50,57);brush.scale(.96,.96);
-    drawPortrait(brush,item.slot==='coat'?item.id:profile.coat,0);
+    drawPortrait(brush,item.slot==='coat'?item.id:profile.coat,0,false,{suit:item.id});
   } else if(item.slot==='neck'||item.slot==='hat'){
     brush.translate(48,item.slot==='hat'?43:32);brush.scale(1.9,1.9);drawWear(brush,item.id);
   } else if(routes[item.id]){
@@ -96,7 +109,7 @@ function refreshMenu(){
   if(mode==='menu'||mode==='over') document.getElementById('fish').textContent=profile.balance;
   for(const button of document.querySelectorAll('[data-audio]')){
     const key=button.dataset.audio;
-    button.textContent=(key==='music'?'Музыка':'Эффекты')+(profile[key]?' · вкл':' · выкл');
+    button.textContent=(key==='music'?'Музыка':key==='effects'?'Эффекты':'Вибрация')+(profile[key]?' · вкл':' · выкл');
     button.setAttribute('aria-pressed',String(profile[key]));
   }
   if(mode==='menu'){
@@ -109,7 +122,7 @@ function refreshMenu(){
   const preview=document.getElementById('shop-cat');
   const brush=preview.getContext('2d');
   brush.clearRect(0,0,preview.width,preview.height);
-  brush.save();brush.translate(45,76);drawPortrait(brush,profile.coat,0,true);brush.restore();
+  brush.save();brush.scale(4,4);brush.translate(45,76);drawPortrait(brush,profile.coat,0,true);brush.restore();
   let shelf;
   for(const item of catalog){
     let row=shopCards.get(item.id);
@@ -126,7 +139,7 @@ function refreshMenu(){
       if(['neck','hat'].includes(item.slot) && item.price)picture.classList.add(item.slot==='hat'?'hat-tilt':'sway');
       row.append(picture,name,document.createElement('button'));
       shelf.append(row);shopCards.set(item.id,row);
-    }else if(item.id==='bare'||item.id==='none'){
+    }else if(item.slot==='suit'||item.id==='bare'||item.id==='none'){
       row.firstChild.replaceWith(itemPicture(item));
     }
     const button=row.querySelector('button');
@@ -145,7 +158,7 @@ function refreshMenu(){
         if(p.balance<item.price){showShortfall(row,item.price-p.balance);return;}
         p.balance-=item.price;p.owned.push(item.id);
       }
-      p[item.slot]=item.id;
+      equip(p,item.slot,item.id);
     });
 
   }

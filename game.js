@@ -116,6 +116,7 @@ function action(dir) {
   }
   else if(Math.abs(lane+dir)>1){
     if(wallLeft>0){finish(dir);return;}
+    soundtrack.impact();
     wallSide=dir;wallLeft=3;
   }else lane+=dir;
 }
@@ -171,6 +172,7 @@ el('pause-menu').onclick=()=>{
   el('start-label').textContent='Играть';refreshMenu();
 };
 function finish(side=0) {
+  if(profile.vibration && navigator.vibrate)navigator.vibrate(24);
   crashSide=side;
   soundtrack.silence();soundtrack.impact();el('bonus').hidden=true;el('pause').hidden=true;
   mode='over';wallLeft=0;crashTime=0;spinLeft=0; hint.hidden=true; panel.hidden=false;
@@ -311,7 +313,7 @@ function booth(color){
   for(let i=0;i<8;i++){
     const left=-40+i*10;
     poly([[left*.78,-89],[(left+10)*.78,-89],[left+10,-68],[left,-68]],i%2?'#ffde9c':color);
-    rect(left,-68,10,7,i%2?'#f2ca87':color);
+    rounded(ctx,left,-70,10,10,4,i%2?'#f2ca87':color);
   }
 }
 function ropeCoil(){
@@ -449,6 +451,27 @@ function rubHead(palette){
   }
   ctx.restore();
 }
+function suitedRunner(p,beat,front){
+  if(front){drawPortrait(ctx,profile.coat,0,true);return;}
+  ctx.save();
+  ctx.scale(slide?1.04:1,slide?.59:.88);
+  for(const side of [-1,1]){
+    const y=slide?-2:-3+side*beat*3;
+    oval(side*10,y,5,4,p.b);oval(side*10,y+1,4,2.5,p.tip);
+    const ear=profile.coat==='calico'?(side<0?p.b:p.o):profile.coat==='siamese'?p.o:p.O;
+    poly([[side*18,-56],[side*19,-40],[side*5,-45]],p.x);
+    poly([[side*17,-53],[side*17,-41],[side*8,-45]],ear);
+  }
+  fishSuit(ctx);fishHood(ctx,true);
+  oval(0,-7,5.2,4.2,'#244854');
+  const tipX=10+beat*5,tipY=slide?6:-13;
+  ctx.lineCap='round';ctx.beginPath();ctx.moveTo(0,-7);
+  ctx.bezierCurveTo(0,5,tipX+4,6,tipX,tipY);
+  ctx.strokeStyle=p.x;ctx.lineWidth=7;ctx.stroke();
+  ctx.strokeStyle=p.O;ctx.lineWidth=4.7;ctx.stroke();
+  oval(tipX,tipY,2.4,3,p.tip);
+  ctx.restore();
+}
 function cat(cx,cy,s,time){
   ctx.save();ctx.translate(cx,cy);ctx.scale(s,s);
   const beat=Math.sin(time*12+(mintLeft>0?(durations.mint-mintLeft)*Math.PI*2:0));
@@ -463,6 +486,10 @@ function cat(cx,cy,s,time){
   const fittedHat=profile.hat==='beret'||profile.hat==='captain';
   const facing=Math.cos((.4-spinLeft)/.4*Math.PI*2);
   if(spinLeft>0)ctx.scale(Math.sign(facing||1)*(.3+.7*Math.abs(facing)),1);
+  if(profile.suit==='fishSuit'){
+    suitedRunner(palette,beat,spinLeft>0 && facing<0);
+    heldRod(palette,beat);rubHead(palette);ctx.restore();return;
+  }
   if(slide>0){
     // Fold the limbs and move the head forward without scaling the standing sprite.
     const tuck=Math.min(1,slide/.10,(.8-slide)/.10);
@@ -559,12 +586,17 @@ function drawTheft(){
   const cx=-32-210*flee*flee, headY=-33-rise*20;
   ctx.save();ctx.translate(cx,-4*Math.abs(Math.sin(flee*12)));
   oval(0,0,29,5,'#9d7960');
-  oval(-3,-21,20,22,p.O);oval(4,headY,20,16,p.O);
+  if(profile.suit!=='fishSuit')oval(-3,-21,20,22,p.O);
+  if(profile.suit==='fishSuit'){ctx.save();ctx.translate(-3,0);ctx.scale(1,1.2+rise*.45);fishSuit(ctx);ctx.restore();oval(4,headY,23,19,'#579e99');}
+  oval(4,headY,20,16,p.O);
   poly([[-12,headY-8],[-10,headY-26],[-1,headY-15]],p.x);
   poly([[3,headY-14],[11,headY-26],[14,headY-9]],p.O);
   oval(t<.42?5:13,headY-3,2.8,3.4,p.x);oval(21,headY+2,6,4,p.tip);
   rect(-16,-6,13,6,p.b);rect(3,-6,14,6,p.b);
-  poly([[-18,-16],[-31,-20],[-42,-35],[-46,-32],[-35,-12],[-15,-8]],p.O);
+  if(profile.suit==='fishSuit'){
+    ctx.lineCap='round';ctx.strokeStyle=p.O;ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(-14,-7);
+    ctx.quadraticCurveTo(-38,-3,-38,-24);ctx.stroke();oval(-38,-24,3,4,p.tip);
+  }else poly([[-18,-16],[-31,-20],[-42,-35],[-46,-32],[-35,-12],[-15,-8]],p.O);
   wear(headY+12,headY-15,Math.sin(t*8));
   const paw=14+rise*43;
   poly([[2,-30],[paw,-36-rise*20],[paw+3,-31-rise*20],[8,-20]],p.O);
@@ -802,7 +834,7 @@ function draw(time){
   for(const obj of items){
     const p=passingPoint(obj.z,obj.l);
     ctx.save();ctx.translate(p.x,p.y);ctx.scale(p.s,p.s);
-    if(obj.type==='table')drawOverhead(profile.place);
+    if(obj.type==='table' && profile.place!=='depot')drawOverhead(profile.place);
     if(obj.type==='lowTable'){
       if(route){
         ctx.save();ctx.scale(1,.75);drawRouteObject(ctx,profile.place,'table',obj.l);ctx.restore();
@@ -816,7 +848,7 @@ function draw(time){
       drawRouteObject(ctx,profile.place,obj.type,obj.l,time);
     } else if(dusk && obj.type==='side'){
       if(obj.l<0){
-        rect(-3,-102,6,102,'#414657');rect(-9,-114,18,15,'#fff1b8');rect(-11,-117,22,4,'#504d58');
+        rect(-3,-102,6,102,'#414657');oval(0,-109,8,11,'#ffe6ae');rounded(ctx,-10,-119,20,7,3,'#504d58');
       } else {
         rect(-7,-24,14,24,'#61575a');oval(0,-24,10,4,'#a49280');
         for(let i=0;i<3;i++)rect(-8,-18+i*3,16,2,'#d1ac77');
